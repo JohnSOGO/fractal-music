@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fractal music</title>
+<meta name="claude:search" content="A full-screen Mandelbrot fractal zoom that dances to music. Bass drives how fast it dives, mids and highs shift and brighten the colour palette, and beats kick the view. Play a local audio file, a built-in demo beat, or live microphone or tab audio. Similar to a music visualizer like Winamp's MilkDrop.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#f4ecff;--dim:#b9aacd;--acc:#ff5fa2;--panel:rgba(14,6,24,.72)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#07020d;color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#ui{position:fixed;left:16px;bottom:16px;width:min(380px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;background:var(--panel);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:18px;transition:opacity .3s}
+[hidden]{display:none!important}
+@media(max-width:600px){h1{font-size:28px}#ui>p:first-of-type{display:none}#ui{padding:14px}}
+#ui.hide{opacity:0;pointer-events:none}
+h1{font:700 34px/1.05 Syne,sans-serif;margin:0 0 4px}
+p{margin:0 0 12px;color:var(--dim);font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+button,label.btn,select{font:600 14px Inter,sans-serif;color:var(--ink);background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer;display:inline-flex;align-items:center}
+button:hover,label.btn:hover{background:rgba(255,255,255,.16)}
+button.on{background:var(--acc);border-color:var(--acc);color:#1a0010}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
+.ctl{display:grid;grid-template-columns:7em minmax(0,1fr);align-items:center;gap:8px;margin-bottom:6px;font-size:14px}
+input[type=range]{width:100%;accent-color:var(--acc);height:32px}
+select{width:100%;font-size:16px}
+#meters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0 8px}
+.m{font-size:13px;color:var(--dim)}
+.bar{height:8px;border-radius:4px;background:rgba(255,255,255,.1);overflow:hidden;margin-top:3px}
+.bar i{display:block;height:100%;width:0;background:var(--acc)}
+#beat{display:inline-block;width:10px;height:10px;border-radius:50%;background:#fff;opacity:.15;margin-left:6px;vertical-align:middle}
+#status{font-size:13px;color:var(--dim);margin:0}
+#status.err{color:#ffb3c9}
+button.big{width:100%;justify-content:center;font-size:16px;min-height:52px;background:var(--acc);border-color:var(--acc);color:#1a0010}
+button.big.on{background:#fff;border-color:#fff}
+.box{background:rgba(255,255,255,.05);border-radius:12px;padding:10px 14px;margin-bottom:12px;font-size:14px}
+.box ol{margin:0;padding-left:1.2em}.box li{margin:4px 0}.box p{color:var(--ink)}
+.box a{color:var(--acc)}
+#dlnote{display:block;font-size:13px;color:var(--dim);margin-top:4px}
+#tip{position:fixed;right:16px;top:16px;font-size:13px;color:var(--dim);background:var(--panel);padding:6px 12px;border-radius:10px}
+audio{width:100%;margin-bottom:10px;display:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="tip">Tap the fractal to hide or show the panel</div>
+<div id="ui">
+  <h1>Fractal music</h1>
+  <p>The zoom dives with the bass, colours drift with the mids and flare with the highs, and every beat kicks the view.</p>
+  <div class="row"><button id="tab" class="big" data-label="Listen to YouTube Music">Listen to YouTube Music</button></div>
+  <div id="phone" class="box" hidden>
+    <ol>
+      <li>Play the song on a speaker, TV or another device near your phone. Playing it on this phone works too, but the mic hears it quieter and thinner.</li>
+      <li>Press <b>Listen with the microphone</b> and allow access.</li>
+      <li>Tap the fractal to hide this panel. Raise <b>Sensitivity</b> if it barely moves.</li>
+    </ol>
+  </div>
+  <div id="how" class="box">
+    <ol>
+      <li><a href="https://music.youtube.com/search?q=Never+Going+Back+Again+Fleetwood+Mac" target="_blank" rel="noopener">Open YouTube Music</a> in another Chrome tab and start the song.</li>
+      <li>Come back here and press <b>Listen to YouTube Music</b>.</li>
+      <li>In Chrome's picker choose <b>Chrome tab</b>, pick the YouTube Music tab, keep <b>Also share tab audio</b> on, then press <b>Share</b>.</li>
+    </ol>
+  </div>
+  <div id="local" class="box" hidden>
+    <p><b>One extra step first.</b> This hosted page can't listen to other tabs, but a copy saved on your computer can.</p>
+    <ol>
+      <li><button id="dl">Download the visualizer</button><span id="dlnote"></span></li>
+      <li>Open the downloaded <b>visualizer.html</b> in Chrome (double-click it, or drag it into a Chrome window).</li>
+      <li>Press <b>Listen to YouTube Music</b> there and follow the three steps it shows.</li>
+    </ol>
+  </div>
+  <div class="row">
+    <label class="btn" for="file">Play a file</label><input id="file" type="file" accept="audio/*">
+    <button id="demo">Demo beat</button>
+    <button id="mic">Microphone</button>
+  </div>
+  <audio id="aud" controls></audio>
+  <div id="meters">
+    <div class="m">Bass<div class="bar"><i id="mb"></i></div></div>
+    <div class="m">Mids<div class="bar"><i id="mm"></i></div></div>
+    <div class="m">Highs<span id="beat"></span><div class="bar"><i id="mh"></i></div></div>
+  </div>
+  <div class="ctl"><span>Palette</span><select id="pal"></select></div>
+  <div class="ctl"><span>Sensitivity</span><input id="sens" type="range" min="0.3" max="2.5" step="0.05" value="1"></div>
+  <div class="ctl"><span>Zoom speed</span><input id="spd" type="range" min="0.2" max="2.5" step="0.05" value="1"></div>
+  <div class="ctl"><span>Beat kick</span><input id="kick" type="range" min="0" max="2" step="0.05" value="1"></div>
+  <p id="status">Pick a source to start. The fractal idles until then.</p>
+</div>
+
+<script id="app">
+{
+const SRC='<!DOCTYPE html>\n'+document.documentElement.outerHTML;
+const $=id=>document.getElementById(id);
+const cv=$('c'), gl=cv.getContext('webgl',{antialias:false,preserveDrawingBuffer:false});
+const status=(t,err)=>{$('status').textContent=t;$('status').classList.toggle('err',!!err)};
+if(!gl){status('WebGL is not available in this browser.',true)}
+
+const PALETTES=[
+ {n:'Dusk rose',a:[.5,.5,.5],b:[.5,.5,.5],c:[1,1,1],d:[0,.1,.2]},
+ {n:'Ocean glass',a:[.5,.5,.5],b:[.5,.5,.5],c:[1,.7,.4],d:[0,.15,.2]},
+ {n:'Electric',a:[.5,.5,.5],b:[.5,.5,.5],c:[2,1,0],d:[.5,.2,.25]},
+ {n:'Ember',a:[.8,.5,.4],b:[.2,.4,.2],c:[2,1,1],d:[0,.25,.25]},
+ {n:'Moss and gold',a:[.5,.5,.5],b:[.5,.5,.5],c:[1,1,.5],d:[.8,.9,.3]}
+];
+$('pal').innerHTML=PALETTES.map((p,i)=>`<option value="${i}">${p.n}</option>`).join('');
+
+const TARGETS=[
+ [-0.743643887037151,0.131825904205330],[-0.7453,0.1127],[-0.16070135,1.0375665],
+ [-1.25066,0.02012],[-0.77568377,0.13646737],[-0.10109636384562,0.95628651080914],
+ [0.001643721971153,-0.822467633298876],[-1.7685736562,0.0017324],[0.360240443437614,-0.641313061064803]
+];
+
+const vs=`attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}`;
+const fs=`precision highp float;
+uniform vec2 res,ctr;uniform float sc,rot,maxIt,ph,hi,pulse;uniform vec3 pa,pb,pc,pd;
+void main(){
+ vec2 p=(gl_FragCoord.xy-.5*res)/res.y;float cs=cos(rot),sn=sin(rot);
+ p=vec2(cs*p.x-sn*p.y,sn*p.x+cs*p.y);vec2 c=ctr+p*sc;vec2 z=vec2(0.);float n=0.;
+ for(int i=0;i<1200;i++){if(float(i)>=maxIt)break;z=vec2(z.x*z.x-z.y*z.y,2.*z.x*z.y)+c;if(dot(z,z)>256.)break;n+=1.;}
+ if(n>=maxIt){gl_FragColor=vec4(vec3(.03,.0,.06)*(1.+pulse*4.),1.);return;}
+ float s=n-log2(log2(dot(z,z)))+4.;float t=s*.018+ph;
+ vec3 col=pa+pb*cos(6.28318*(pc*t+pd));
+ col*=.75+.55*hi+.35*pulse;
+ gl_FragColor=vec4(col,1.);}`;
+let prog,U={};
+if(gl){
+ const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw gl.getShaderInfoLog(o);return o};
+ prog=gl.createProgram();gl.attachShader(prog,sh(gl.VERTEX_SHADER,vs));gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,fs));gl.linkProgram(prog);gl.useProgram(prog);
+ const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+ const l=gl.getAttribLocation(prog,'p');gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,2,gl.FLOAT,false,0,0);
+ for(const n of['res','ctr','sc','rot','maxIt','ph','hi','pulse','pa','pb','pc','pd'])U[n]=gl.getUniformLocation(prog,n);
+}
+// render at reduced resolution for speed, scaled by CSS
+let q=matchMedia('(pointer: coarse)').matches?1:Math.min(devicePixelRatio||1,1.5);
+const resize=()=>{cv.width=Math.round(innerWidth*q);cv.height=Math.round(innerHeight*q);gl&&gl.viewport(0,0,cv.width,cv.height)};
+addEventListener('resize',resize);resize();
+
+// ---- audio ----
+let ac,an,freq,srcNode,stream,demoTimer,mode='';
+const ensureCtx=()=>{if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();an=ac.createAnalyser();an.fftSize=2048;an.smoothingTimeConstant=.6;freq=new Uint8Array(an.frequencyBinCount)}if(ac.state==='suspended')ac.resume();return ac};
+const stopAll=()=>{
+ if(srcNode){try{srcNode.disconnect()}catch(e){}srcNode=null}
+ if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
+ if(demoTimer){clearInterval(demoTimer);demoTimer=null}
+ if(demoBus){demoBus.disconnect();demoBus=null}
+ $('aud').pause();
+ document.querySelectorAll('.row button').forEach(b=>b.classList.remove('on'));
+ document.querySelectorAll('[data-label]').forEach(b=>b.textContent=b.dataset.label);
+ mode='';
+};
+const mark=id=>{$(id)&&$(id).classList.add('on')};
+
+// file
+const aud=$('aud');let fileSrc;
+$('file').addEventListener('change',e=>{
+ const f=e.target.files[0];if(!f)return;stopAll();ensureCtx();
+ aud.src=URL.createObjectURL(f);aud.style.display='block';
+ if(!fileSrc){fileSrc=ac.createMediaElementSource(aud)}
+ fileSrc.disconnect();fileSrc.connect(an);an.disconnect();an.connect(ac.destination);srcNode=null;mode='file';
+ aud.play().then(()=>status('Playing '+f.name)).catch(()=>status('Press play on the player above.'));
+});
+
+// demo beat: kick, bass line, hats and a small arpeggio at 108 BPM
+let demoBus;
+$('demo').addEventListener('click',()=>{
+ const was=mode==='demo';stopAll();if(was){status('Demo stopped.');return}
+ ensureCtx();aud.pause();if(fileSrc)fileSrc.disconnect();
+ demoBus=ac.createGain();demoBus.gain.value=.7;demoBus.connect(an);an.disconnect();an.connect(ac.destination);
+ const bpm=108,step=60/bpm/4;let n=0,next=ac.currentTime+.05;
+ const noise=ac.createBuffer(1,ac.sampleRate*.2,ac.sampleRate);const nd=noise.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;
+ const bassN=[45,45,45,48,43,43,40,43],arp=[69,72,76,79,76,72,69,64];
+ const hz=m=>440*2**((m-69)/12);
+ const env=(g,t,a,d,v)=>{g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+a);g.gain.exponentialRampToValueAtTime(.0001,t+a+d)};
+ const tick=()=>{while(next<ac.currentTime+.15){const s=n%16,t=next;
+  if(s%4===0){const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(140,t);o.frequency.exponentialRampToValueAtTime(42,t+.18);env(g,t,.003,.35,1);o.connect(g).connect(demoBus);o.start(t);o.stop(t+.4)}
+  if(s%2===0){const o=ac.createOscillator(),f=ac.createBiquadFilter(),g=ac.createGain();o.type='sawtooth';o.frequency.value=hz(bassN[(n>>3)%8]);f.type='lowpass';f.frequency.value=380;env(g,t,.01,step*1.6,.35);o.connect(f).connect(g).connect(demoBus);o.start(t);o.stop(t+step*2)}
+  {const b=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();b.buffer=noise;f.type='highpass';f.frequency.value=7000;env(g,t,.002,s%4===2?.12:.04,s%4===2?.35:.15);b.connect(f).connect(g).connect(demoBus);b.start(t);b.stop(t+.15)}
+  if(s%8===4){const b=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();b.buffer=noise;f.type='bandpass';f.frequency.value=1800;env(g,t,.002,.18,.6);b.connect(f).connect(g).connect(demoBus);b.start(t);b.stop(t+.2)}
+  if(n%3===0||s===7){const o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.value=hz(arp[n%8]+((n>>5)%2?5:0));env(g,t,.005,.22,.12);o.connect(g).connect(demoBus);o.start(t);o.stop(t+.3)}
+  n++;next+=step}};
+ tick();demoTimer=setInterval(tick,30);mode='demo';mark('demo');status('Demo beat playing. Tap again to stop.');
+});
+
+// live input (mic or tab). The hosted viewer blocks capture, so there we offer a local copy instead.
+let framed=false;try{framed=window.self!==window.top}catch(e){framed=true}
+const showLocal=()=>{$('local').hidden=false;$('how').hidden=true;$('local').scrollIntoView({block:'nearest'})};
+const live=async(kind)=>{
+ const was=mode===kind;stopAll();if(was){status('Stopped.');$('tab').textContent='Listen to YouTube Music';return}
+ if(framed){showLocal();status('Capture needs the downloaded copy. Steps are above.');return}
+ ensureCtx();aud.pause();if(fileSrc)fileSrc.disconnect();an.disconnect();
+ try{
+  if(kind==='mic')stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  else{
+   const cc=window.CaptureController?new CaptureController():null;
+   const opts={video:{displaySurface:'browser',frameRate:1,width:320,height:180},
+    audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,suppressLocalAudioPlayback:false},
+    preferCurrentTab:false,selfBrowserSurface:'exclude',surfaceSwitching:'include',systemAudio:'include',monitorTypeSurfaces:'exclude'};
+   if(cc)opts.controller=cc;
+   stream=await navigator.mediaDevices.getDisplayMedia(opts);
+   // stay on the visualizer instead of jumping to the shared tab
+   try{cc&&cc.setFocusBehavior&&cc.setFocusBehavior('no-focus-change')}catch(e){}
+   if(!stream.getAudioTracks().length){stream.getTracks().forEach(t=>t.stop());stream=null;throw new Error('noaudio')}
+  }
+  srcNode=ac.createMediaStreamSource(stream);srcNode.connect(an);mode=kind;mark(kind);
+  stream.getTracks().forEach(t=>t.addEventListener('ended',()=>{if(mode===kind){stopAll();$('tab').textContent='Listen to YouTube Music';status('Sharing stopped. Press Listen to start again.')}}));
+  if(kind==='tab'){$('tab').textContent='Listening. Tap to stop';$('how').hidden=true}
+  if(kind==='mic'&&$('mic').dataset.label)$('mic').textContent='Listening. Tap to stop';
+  if(matchMedia('(pointer: coarse)').matches)setTimeout(()=>{if(mode)$('ui').classList.add('hide')},2500);
+  status(kind==='mic'?'Listening to the microphone.':'Listening to YouTube Music. Press H to hide this panel.');
+ }catch(e){
+  const msg=e.message==='noaudio'?'No sound came through. Press Listen again, choose Chrome tab, and keep "Also share tab audio" on.':
+   e.name==='NotAllowedError'?'Sharing was cancelled or blocked. Press Listen to try again.':
+   (kind==='mic'?'The microphone':'Tab capture')+' did not start ('+e.name+').';
+  status(msg,true);
+ }
+};
+if(framed)showLocal();
+// phones (iPhone Safari has no tab capture): make the microphone the main path
+if(!framed&&!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia)){
+ $('tab').hidden=true;$('how').hidden=true;$('phone').hidden=false;
+ const m=$('mic');m.classList.add('big');m.dataset.label=m.textContent='Listen with the microphone';$('tab').parentNode.appendChild(m);
+}
+$('mic').addEventListener('click',()=>live('mic'));
+$('tab').addEventListener('click',()=>live('tab'));
+
+// save a copy of this page so capture works outside the hosted viewer
+$('dl').addEventListener('click',async()=>{
+ const html=SRC.replace(new RegExp('<'+'script(?![^>]*id="app")[^>]*>[\\s\\S]*?</'+'script>','g'),'');
+ const note=$('dlnote');
+ try{const d=window.claude&&await window.claude.use('downloads');
+  if(!d)throw new Error('none');
+  await d.save({filename:'visualizer.html',data:html});note.textContent='Saved. Look in your Downloads folder.';
+ }catch(e){note.textContent='The download did not start here. The same file, visualizer.html, is in this project\'s files in Claude.'}
+});
+
+// ---- analysis ----
+const band=(lo,hi)=>{const bw=ac.sampleRate/an.fftSize;let a=Math.max(1,Math.floor(lo/bw)),b=Math.min(freq.length-1,Math.ceil(hi/bw)),s=0;for(let i=a;i<=b;i++)s+=freq[i];return s/((b-a+1)*255)};
+const peak={b:.25,m:.2,h:.12};
+let B=0,M=0,H=0,bAvg=0,lastBeat=0,pulse=0,beatCount=0;
+const analyse=(now)=>{
+ if(!an||!mode){B*=.95;M*=.95;H*=.95;return false}
+ an.getByteFrequencyData(freq);
+ const sens=+$('sens').value,raw={b:band(25,150),m:band(150,2000),h:band(2000,9000)};
+ for(const k in raw)peak[k]=Math.max(raw[k],peak[k]*.997,.03);
+ const nb=Math.min(1,raw.b/peak.b*sens),nm=Math.min(1,raw.m/peak.m*sens),nh=Math.min(1,raw.h/peak.h*sens);
+ B+= (nb-B)*.35;M+=(nm-M)*.2;H+=(nh-H)*.3;
+ const isBeat=raw.b>bAvg*1.35+.02&&now-lastBeat>280;bAvg=bAvg*.94+raw.b*.06;
+ if(isBeat){lastBeat=now;beatCount++}
+ return isBeat;
+};
+
+// ---- zoom state ----
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let tIdx=0,ctr=[...TARGETS[0]],scale=3,rot=0,rotV=0,phase=0,dir=1,nudge=[0,0],nudgeV=[0,0],idle=0;
+const MIN=4e-5,MAX=3;
+const pickTarget=()=>{let i;do{i=Math.floor(Math.random()*TARGETS.length)}while(i===tIdx&&TARGETS.length>1);tIdx=i};
+let last=performance.now();
+const frame=(now)=>{
+ const dt=Math.min(.05,(now-last)/1000);last=now;
+ const beat=analyse(now),kick=+$('kick').value,spd=+$('spd').value*(reduce?.4:1);
+ idle+=dt;
+ if(beat){pulse=1;rotV+=(Math.random()<.5?-1:1)*.25*kick;const a=Math.random()*6.283;nudgeV[0]+=Math.cos(a)*.6*kick;nudgeV[1]+=Math.sin(a)*.6*kick;
+  $('beat').style.opacity=1}
+ pulse*=Math.exp(-dt*5);$('beat').style.opacity=.15+pulse*.85;
+ // bass drives dive speed; with no audio it drifts slowly
+ const drive=mode?(.12+B*1.3):.18;
+ if(dir>0){scale*=Math.exp(-dt*spd*drive);if(scale<MIN){dir=-1}}
+ else{scale*=Math.exp(dt*2.2);if(scale>MAX){scale=MAX;dir=1;pickTarget()}}
+ // centre glides to target; nudge is a spring that kicks the view and settles back
+ const tg=TARGETS[tIdx],k=dir>0?Math.min(1,dt*1.5):Math.min(1,dt*.6);
+ ctr[0]+=(tg[0]-ctr[0])*k;ctr[1]+=(tg[1]-ctr[1])*k;
+ for(let i=0;i<2;i++){nudgeV[i]+=-nudge[i]*28*dt;nudgeV[i]*=Math.exp(-dt*6);nudge[i]+=nudgeV[i]*dt}
+ rot+=rotV*dt+dt*.02*(1+M);rotV*=Math.exp(-dt*2.5);
+ phase+=dt*(.015+M*.25*spd)+pulse*.004;
+ $('mb').style.width=B*100+'%';$('mm').style.width=M*100+'%';$('mh').style.width=H*100+'%';
+ if(gl){
+  const p=PALETTES[+$('pal').value],depth=Math.log10(MAX/scale);
+  gl.uniform2f(U.res,cv.width,cv.height);
+  gl.uniform2f(U.ctr,ctr[0]+nudge[0]*scale*.12,ctr[1]+nudge[1]*scale*.12);
+  gl.uniform1f(U.sc,scale);gl.uniform1f(U.rot,rot);gl.uniform1f(U.maxIt,Math.min(1200,120+depth*130));
+  gl.uniform1f(U.ph,phase);gl.uniform1f(U.hi,H);gl.uniform1f(U.pulse,pulse);
+  gl.uniform3fv(U.pa,p.a);gl.uniform3fv(U.pb,p.b);gl.uniform3fv(U.pc,p.c);gl.uniform3fv(U.pd,p.d);
+  gl.drawArrays(gl.TRIANGLES,0,3);
+ }
+ requestAnimationFrame(frame);
+};
+requestAnimationFrame(frame);
+
+addEventListener('keydown',e=>{
+ if(e.target.tagName==='INPUT'&&e.target.type!=='range'||e.target.tagName==='SELECT')return;
+ if(e.key==='h'||e.key==='H')$('ui').classList.toggle('hide');
+ if(e.key==='f'||e.key==='F'){(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>{})}
+});
+cv.addEventListener('click',()=>$('ui').classList.toggle('hide'));
+}
+</script>
+</body>
+</html>
